@@ -1,14 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Lock, QrCode, ShieldCheck, AlertTriangle } from 'lucide-react';
+import {
+  AlertTriangle,
+  Eye,
+  EyeOff,
+  Lock,
+  QrCode,
+  ShieldCheck,
+} from 'lucide-react';
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,21 +26,27 @@ export default function AdminLoginPage() {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data.error || 'Authentication failed.');
+        setError(
+          (data && typeof data.error === 'string' && data.error) ||
+            'Invalid username or password.'
+        );
+        setLoading(false);
         return;
       }
 
-      router.push('/admin');
-      router.refresh();
+      // Full navigation ensures the browser sends the newly set HttpOnly session
+      // cookie and bypasses any stale Next.js client Router Cache for /admin.
+      window.location.assign('/admin');
     } catch {
-      setError('Network error while signing in.');
-    } finally {
+      setError('Unable to reach the authentication server. Please try again.');
       setLoading(false);
     }
   }
@@ -60,7 +72,10 @@ export default function AdminLoginPage() {
         </div>
 
         {error && (
-          <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-red-500/40 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-200">
+          <div
+            role="alert"
+            className="mb-5 flex items-center gap-2.5 rounded-xl border border-red-500/40 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-200"
+          >
             <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
             <span>{error}</span>
           </div>
@@ -68,10 +83,14 @@ export default function AdminLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#F3F0ED]/70">
+            <label
+              htmlFor="admin-username"
+              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#F3F0ED]/70"
+            >
               Username
             </label>
             <input
+              id="admin-username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -82,18 +101,37 @@ export default function AdminLoginPage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#F3F0ED]/70">
+            <label
+              htmlFor="admin-password"
+              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#F3F0ED]/70"
+            >
               Password
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-              placeholder="••••••••••••"
-              className="copper-input w-full rounded-xl px-3.5 py-2.5 text-sm"
-            />
+            <div className="relative">
+              <input
+                id="admin-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+                placeholder="••••••••••••"
+                className="copper-input w-full rounded-xl py-2.5 pl-3.5 pr-11 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-[#F3F0ED]/60 transition-colors hover:text-[#E87945] focus:outline-none focus:text-[#E87945]"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           <button
