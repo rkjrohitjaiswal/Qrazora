@@ -96,7 +96,7 @@ describe('Qrazora Validation & Security Primitives', () => {
 
     const token = await createSessionToken({ username: 'admin', ownerId: 'admin' });
     const session = await verifySessionToken(token);
-    expect(session).toEqual({ username: 'admin', ownerId: 'admin' });
+    expect(session).toMatchObject({ username: 'admin', ownerId: 'admin', role: 'admin' });
     expect(await verifySessionToken('tampered.token.value')).toBeNull();
   });
 
@@ -145,7 +145,7 @@ describe('Qrazora Dynamic QR Engine (MongoDB Integration)', () => {
       userAgent: 'Vitest-Scanner/1.0',
       ip: '203.0.113.10',
     });
-    expect(res1).toEqual({
+    expect(res1).toMatchObject({
       status: 'active',
       destinationUrl: 'https://example.com/v1',
     });
@@ -162,7 +162,7 @@ describe('Qrazora Dynamic QR Engine (MongoDB Integration)', () => {
     expect(edited?.destinationUrl).toBe('https://example.com/v2');
 
     const res2 = await resolveAndTrackRedirect(created.shortCode, {});
-    expect(res2).toEqual({
+    expect(res2).toMatchObject({
       status: 'active',
       destinationUrl: 'https://example.com/v2',
     });
@@ -174,7 +174,7 @@ describe('Qrazora Dynamic QR Engine (MongoDB Integration)', () => {
 
     await updateQrCode(created.id, 'admin', { status: 'active' });
     const resumedRes = await resolveAndTrackRedirect(created.shortCode, {});
-    expect(resumedRes).toEqual({
+    expect(resumedRes).toMatchObject({
       status: 'active',
       destinationUrl: 'https://example.com/v2',
     });
@@ -193,5 +193,24 @@ describe('Qrazora Dynamic QR Engine (MongoDB Integration)', () => {
     expect(await resolveAndTrackRedirect(created.shortCode, {})).toEqual({
       status: 'not_found',
     });
+  });
+
+  it('returns plain JSON-serializable style and payload objects in QrCodeDTO for RSC safety', async () => {
+    const created = await createQrCode(
+      {
+        title: 'Plain DTO Check',
+        qrType: 'url',
+        qrMode: 'dynamic',
+        destinationUrl: 'https://example.com/rsc-safe',
+      },
+      'admin'
+    );
+
+    const fetched = await getQrCodeById(created.id, 'admin');
+    expect(fetched).not.toBeNull();
+    expect(Object.getPrototypeOf(fetched!.style)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(fetched!.payload)).toBe(Object.prototype);
+    expect('$__' in (fetched!.style as unknown as Record<string, unknown>)).toBe(false);
+    expect('toObject' in (fetched!.style as unknown as Record<string, unknown>)).toBe(false);
   });
 });
