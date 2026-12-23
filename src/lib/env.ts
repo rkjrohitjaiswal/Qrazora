@@ -6,13 +6,56 @@ const TEMPORARY_URL_PATTERNS = [
   /^https?:\/\/.*-git-.*\.vercel\.app/i,
 ];
 
+export type RuntimeEnvironment = 'production' | 'preview' | 'development';
+
+/**
+ * Determines the current runtime environment from Vercel / Node flags.
+ */
+export function getRuntimeEnvironment(): RuntimeEnvironment {
+  if (process.env.VERCEL_ENV === 'production') return 'production';
+  if (process.env.VERCEL_ENV === 'preview') return 'preview';
+  if (process.env.VERCEL_ENV === 'development') return 'development';
+  if (process.env.VERCEL && process.env.NODE_ENV === 'production') return 'production';
+  return 'development';
+}
+
+/**
+ * Extracts the database name from a MongoDB connection URI without exposing credentials.
+ */
+export function extractMongoDbName(uri: string): string {
+  const match = uri.trim().match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^/?#]*)/i);
+  return match?.[1]?.trim() ?? '';
+}
+
 /**
  * Returns the configured canonical base URL for permanent /r/[shortCode] links.
- * Falls back to empty string if not configured so callers can handle gracefully.
+ * - Preview uses VERCEL_URL unless a non-production preview URL is explicitly set.
+ * - Production uses NEXT_PUBLIC_APP_URL.
+ * - Local development uses NEXT_PUBLIC_APP_URL (if non-production) or falls back to empty string / localhost.
  */
 export function getCanonicalAppUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() ?? '';
-  return raw.replace(/\/+$/, '');
+  const env = getRuntimeEnvironment();
+  const configured = (process.env.NEXT_PUBLIC_APP_URL?.trim() ?? '').replace(/\/+$/, '');
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+
+  if (env === 'preview') {
+    if (configured && isTemporaryDeploymentUrl(configured)) {
+      return configured;
+    }
+    if (vercelUrl) {
+      return `https://${vercelUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`;
+    }
+    return configured;
+  }
+
+  if (env === 'development') {
+    if (configured && isTemporaryDeploymentUrl(configured)) {
+      return configured;
+    }
+    return '';
+  }
+
+  return configured;
 }
 
 /**
@@ -34,10 +77,22 @@ export function buildPermanentRedirectUrl(shortCode: string, baseUrl?: string): 
   return `${base}/r/${shortCode}`;
 }
 
-export function getMongoUri(): string {
+export function getMongoUri(options?: { enforceIsolation?: boolean }): string {
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
     throw new Error('Database configuration missing: MONGODB_URI is not set.');
   }
+
+  const enforce = options?.enforceIsolation ?? process.env.VITEST !== 'true';
+  if (enforce) {
+    const env = getRuntimeEnvironment();
+    const dbName = extractMongoDbName(uri).toLowerCase();
+    if ((env === 'development' || env === 'preview') && (dbName === 'qrazora' || dbName === '')) {
+      throw new Error(
+        `Unsafe database configuration: "${env}" environment cannot connect to production database "${dbName || 'default'}". Use "qrazora_dev" for development or "qrazora_preview" for preview.`
+      );
+    }
+  }
+
   return uri;
 }

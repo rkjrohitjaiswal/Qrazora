@@ -9,7 +9,13 @@ import {
   shortCodeSchema,
   updateQrSchema,
 } from '@/lib/validation';
-import { isTemporaryDeploymentUrl, buildPermanentRedirectUrl } from '@/lib/env';
+import {
+  isTemporaryDeploymentUrl,
+  buildPermanentRedirectUrl,
+  extractMongoDbName,
+  getCanonicalAppUrl,
+  getMongoUri,
+} from '@/lib/env';
 import { checkRateLimit, resetRateLimiterForTests } from '@/lib/rate-limit';
 import {
   createSessionToken,
@@ -76,6 +82,67 @@ describe('Qrazora Validation & Security Primitives', () => {
     expect(buildPermanentRedirectUrl('Ab3xK9pQ', 'https://qrazora.com/')).toBe(
       'https://qrazora.com/r/Ab3xK9pQ'
     );
+  });
+
+  it('isolates database connections and QR redirect URLs across Development, Preview, and Production', () => {
+    const origVercel = process.env.VERCEL;
+    const origVercelEnv = process.env.VERCEL_ENV;
+    const origVercelUrl = process.env.VERCEL_URL;
+    const origAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+    const origMongo = process.env.MONGODB_URI;
+
+    try {
+      // 1. Local development: blocks production "qrazora" DB, allows "qrazora_dev", and rejects prod URL override
+      delete process.env.VERCEL;
+      delete process.env.VERCEL_ENV;
+      delete process.env.VERCEL_URL;
+      process.env.NEXT_PUBLIC_APP_URL = 'https://qrazora.rohitkumarjaiswal.in';
+      expect(getCanonicalAppUrl()).toBe('');
+      process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
+      expect(getCanonicalAppUrl()).toBe('http://localhost:3000');
+      expect(buildPermanentRedirectUrl('vcJbV5er')).toBe('http://localhost:3000/r/vcJbV5er');
+
+      expect(extractMongoDbName('mongodb://user:pass@h1:27017,h2:27017/qrazora?ssl=true')).toBe('qrazora');
+      expect(extractMongoDbName('mongodb+srv://user:pass@cluster.mongodb.net/qrazora_dev?retryWrites=true')).toBe('qrazora_dev');
+
+      process.env.MONGODB_URI = 'mongodb://user:pass@localhost:27017/qrazora';
+      expect(() => getMongoUri({ enforceIsolation: true })).toThrow('Unsafe database configuration');
+      process.env.MONGODB_URI = 'mongodb://user:pass@localhost:27017/qrazora_dev';
+      expect(getMongoUri({ enforceIsolation: true })).toContain('/qrazora_dev');
+
+      // 2. Vercel Preview: blocks "qrazora", allows "qrazora_preview", uses VERCEL_URL
+      process.env.VERCEL = '1';
+      process.env.VERCEL_ENV = 'preview';
+      process.env.VERCEL_URL = 'qrazora-git-feat-preview.vercel.app';
+      process.env.NEXT_PUBLIC_APP_URL = 'https://qrazora.rohitkumarjaiswal.in';
+      expect(getCanonicalAppUrl()).toBe('https://qrazora-git-feat-preview.vercel.app');
+      expect(buildPermanentRedirectUrl('vcJbV5er')).toBe('https://qrazora-git-feat-preview.vercel.app/r/vcJbV5er');
+
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/qrazora';
+      expect(() => getMongoUri({ enforceIsolation: true })).toThrow('Unsafe database configuration');
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/qrazora_preview';
+      expect(getMongoUri({ enforceIsolation: true })).toContain('/qrazora_preview');
+
+      // 3. Vercel Production: allows "qrazora" DB and official domain
+      process.env.VERCEL = '1';
+      process.env.VERCEL_ENV = 'production';
+      process.env.NEXT_PUBLIC_APP_URL = 'https://qrazora.rohitkumarjaiswal.in';
+      expect(getCanonicalAppUrl()).toBe('https://qrazora.rohitkumarjaiswal.in');
+      expect(buildPermanentRedirectUrl('vcJbV5er')).toBe('https://qrazora.rohitkumarjaiswal.in/r/vcJbV5er');
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/qrazora';
+      expect(getMongoUri({ enforceIsolation: true })).toContain('/qrazora');
+    } finally {
+      if (origVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = origVercel;
+      if (origVercelEnv === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = origVercelEnv;
+      if (origVercelUrl === undefined) delete process.env.VERCEL_URL;
+      else process.env.VERCEL_URL = origVercelUrl;
+      if (origAppUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+      else process.env.NEXT_PUBLIC_APP_URL = origAppUrl;
+      if (origMongo === undefined) delete process.env.MONGODB_URI;
+      else process.env.MONGODB_URI = origMongo;
+    }
   });
 
   it('enforces sliding-window rate limits', () => {

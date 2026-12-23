@@ -41,6 +41,7 @@ import {
 import type { QrCodeDTO, QrDashboardStats } from '@/lib/qr-service';
 import type { FolderDTO } from '@/lib/folder-service';
 import { buildPermanentRedirectUrl } from '@/lib/env';
+import { formatNumber, formatShortDate } from '@/lib/format';
 import {
   SaasBadge,
   SaasButton,
@@ -75,16 +76,6 @@ interface UserDashboardProps {
   canManageQr: boolean;
   canonicalBaseUrl: string;
   dbError?: string | null;
-}
-
-function formatShortDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
 }
 
 export function UserDashboard({
@@ -604,7 +595,7 @@ export function UserDashboard({
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
             {stats.activeCount} active dynamic QR codes ·{' '}
-            {stats.totalScans.toLocaleString()} total scans · {planLabel} plan
+            {formatNumber(stats.totalScans)} total scans · {planLabel} plan
           </p>
         </div>
 
@@ -657,8 +648,8 @@ export function UserDashboard({
         <div className="flex flex-col gap-2 rounded-2xl border border-amber-300/50 bg-[var(--bg-warning)] px-5 py-3.5 text-xs text-[var(--text-primary)] sm:flex-row sm:items-center sm:justify-between">
           <span>
             <strong>
-              Monthly scan limit reached ({monthlyScans.toLocaleString()}/
-              {maxMonthlyScans.toLocaleString()}):
+              Monthly scan limit reached ({formatNumber(monthlyScans)}/
+              {formatNumber(maxMonthlyScans)}):
             </strong>{' '}
             Physical QR redirects remain active while detailed analytics pause until next month or plan upgrade.
           </span>
@@ -712,7 +703,7 @@ export function UserDashboard({
             </span>
           </div>
           <div className="mt-2 font-heading text-3xl font-bold text-[var(--text-primary)]">
-            {stats.totalCount.toLocaleString()}
+            {formatNumber(stats.totalCount)}
           </div>
           <div className="mt-1.5 text-xs text-[var(--text-muted)]">
             {stats.activeCount} active · {stats.pausedCount} paused
@@ -729,7 +720,7 @@ export function UserDashboard({
             </span>
           </div>
           <div className="mt-2 font-heading text-3xl font-bold text-[var(--color-primary)]">
-            {stats.activeCount.toLocaleString()}
+            {formatNumber(stats.activeCount)}
           </div>
           <div className="mt-1.5 text-xs text-[var(--text-muted)]">
             {stats.pausedCount} paused
@@ -746,10 +737,10 @@ export function UserDashboard({
             </span>
           </div>
           <div className="mt-2 font-heading text-3xl font-bold text-[var(--text-primary)]">
-            {stats.totalScans.toLocaleString()}
+            {formatNumber(stats.totalScans)}
           </div>
           <div className="mt-1.5 text-xs text-[var(--text-muted)]">
-            {uniqueScanners.toLocaleString()} unique visitors (30d)
+            {formatNumber(uniqueScanners)} unique visitors (30d)
           </div>
         </SaasCard>
 
@@ -763,10 +754,10 @@ export function UserDashboard({
             </span>
           </div>
           <div className="mt-2 font-heading text-3xl font-bold text-[var(--color-accent)]">
-            {monthlyScans.toLocaleString()}
+            {formatNumber(monthlyScans)}
           </div>
           <div className="mt-1.5 text-xs text-[var(--text-muted)]">
-            of {maxMonthlyScans.toLocaleString()} monthly quota
+            of {formatNumber(maxMonthlyScans)} monthly quota
           </div>
         </SaasCard>
       </section>
@@ -849,11 +840,11 @@ export function UserDashboard({
               <div className="mb-2 flex h-5 items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>
                   {hoveredPoint
-                    ? `${hoveredPoint.date}: ${hoveredPoint.totalScans.toLocaleString()} scans (${hoveredPoint.uniqueVisitors.toLocaleString()} unique)`
+                    ? `${hoveredPoint.date}: ${formatNumber(hoveredPoint.totalScans)} scans (${formatNumber(hoveredPoint.uniqueVisitors)} unique)`
                     : 'Hover or focus a bar to inspect daily scans'}
                 </span>
                 <span className="font-mono text-[11px]">
-                  Peak: {maxTimelineScans.toLocaleString()}
+                  Peak: {formatNumber(maxTimelineScans)}
                 </span>
               </div>
               <div className="flex gap-3">
@@ -919,7 +910,7 @@ export function UserDashboard({
                     QR Creation Usage
                   </span>
                   <span className="font-mono font-semibold text-[var(--text-primary)]">
-                    {stats.totalCount.toLocaleString()} / {maxQrCodes.toLocaleString()}
+                    {formatNumber(stats.totalCount)} / {formatNumber(maxQrCodes)}
                   </span>
                 </div>
                 <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
@@ -939,7 +930,7 @@ export function UserDashboard({
                     Monthly Scan Usage
                   </span>
                   <span className="font-mono font-semibold text-[var(--text-primary)]">
-                    {monthlyScans.toLocaleString()} / {maxMonthlyScans.toLocaleString()}
+                    {formatNumber(monthlyScans)} / {formatNumber(maxMonthlyScans)}
                   </span>
                 </div>
                 <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
@@ -1400,7 +1391,7 @@ export function UserDashboard({
                       </SaasBadge>
                       <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
                         <Activity className="h-3 w-3 text-[var(--color-accent)]" />
-                        {item.scanCount.toLocaleString()} scans
+                        {formatNumber(item.scanCount)} scans
                       </span>
                       {assignedFolder && (
                         <SaasBadge tone="neutral">
