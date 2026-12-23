@@ -9,12 +9,19 @@ export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   resetAt: number;
+  backend?: 'memory' | 'upstash';
+}
+
+export function isDistributedRateLimitConfigured(): boolean {
+  return Boolean(
+    process.env.UPSTASH_REDIS_REST_URL?.trim() &&
+      process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
+  );
 }
 
 /**
- * Lightweight in-memory sliding-window rate limiter.
- * Suitable for single-instance/edge-warmed protection; protects API & redirect routes
- * from bursts without adding database latency.
+ * Lightweight in-memory sliding-window rate limiter (sync).
+ * Used directly in local/unit tests and as fallback when Upstash Redis is not configured.
  */
 export function checkRateLimit(
   key: string,
@@ -25,7 +32,6 @@ export function checkRateLimit(
   const windowStart = now - windowMs;
 
   if (store.size > MAX_KEYS) {
-    // Evict oldest entries to keep memory bounded
     const keysToDelete = Array.from(store.keys()).slice(0, Math.floor(MAX_KEYS / 2));
     for (const k of keysToDelete) {
       store.delete(k);
@@ -42,6 +48,7 @@ export function checkRateLimit(
       allowed: false,
       remaining: 0,
       resetAt: oldestInWindow + windowMs,
+      backend: 'memory',
     };
   }
 
@@ -52,7 +59,62 @@ export function checkRateLimit(
     allowed: true,
     remaining: Math.max(0, limit - entry.timestamps.length),
     resetAt: now + windowMs,
+    backend: 'memory',
   };
+}
+
+/**
+ * Distributed rate limiter using Upstash Redis REST pipeline when configured,
+ * falling back cleanly to the in-memory sliding window (`checkRateLimit`).
+ *
+ * MVP Serverless Limitation:
+ * When UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are not set, the
+ * in-memory fallback is scoped per Vercel serverless isolate (not shared across
+ * concurrent cold/warm instances). It still protects local/single-instance
+ * deployments and preserves 429 enforcement on login, register, and redirects.
+ */
+export async function checkDistributedRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<RateLimitResult> {
+  const restUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const restToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+
+  if (!restUrl || !restToken) {
+    return checkRateLimit(key, limit, windowMs);
+  }
+
+  try {
+    const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
+    const bucketKey = `qrz:rl:${key}:${Math.floor(Date.now() / windowMs)}`;
+    const res = await fetch(`${restUrl.replace(/\/+$/, '')}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${restToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', bucketKey],
+        ['EXPIRE', bucketKey, windowSec, 'NX'],
+      ]),
+    });
+
+    if (!res.ok) {
+      return checkRateLimit(key, limit, windowMs);
+    }
+
+    const data = (await res.json()) as [{ result?: number }, unknown];
+    const count = Number(data?.[0]?.result ?? 1);
+    return {
+      allowed: count <= limit,
+      remaining: Math.max(0, limit - count),
+      resetAt: Date.now() + windowMs,
+      backend: 'upstash',
+    };
+  } catch {
+    return checkRateLimit(key, limit, windowMs);
+  }
 }
 
 export function getClientIp(headers: Headers): string {

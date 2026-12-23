@@ -1,6 +1,18 @@
-import mongoose, { Schema, type Document, type Model } from 'mongoose';
+import mongoose, { Schema, type Document, type Model, type Types } from 'mongoose';
 
 export type QrStatus = 'active' | 'paused';
+export type QrMode = 'dynamic' | 'static';
+export type QrType =
+  | 'url'
+  | 'vcard'
+  | 'wifi'
+  | 'email'
+  | 'phone'
+  | 'sms'
+  | 'text'
+  | 'whatsapp'
+  | 'upi'
+  | 'multilink';
 
 export interface IQrStyle {
   foregroundColor: string;
@@ -11,6 +23,13 @@ export interface IQrStyle {
   cornerStyle: 'square' | 'dot' | 'extra-rounded';
   errorCorrectionLevel: 'L' | 'M' | 'Q' | 'H';
   logoDataUrl: string;
+  logoUrl?: string;
+  gradientEnabled?: boolean;
+  gradientType?: 'linear' | 'radial';
+  gradientColorSecondary?: string;
+  frameStyle?: 'none' | 'minimal' | 'badge' | 'card';
+  frameText?: string;
+  frameColor?: string;
 }
 
 export interface IQrCode extends Document {
@@ -20,6 +39,13 @@ export interface IQrCode extends Document {
   status: QrStatus;
   scanCount: number;
   ownerId: string;
+  qrMode: QrMode;
+  qrType: QrType;
+  payload?: Record<string, unknown>;
+  folderId: Types.ObjectId | null;
+  expiresAt?: Date | null;
+  maxScans?: number | null;
+  passwordHash?: string | null;
   style: IQrStyle;
   lastScannedAt: Date | null;
   createdAt: Date;
@@ -48,6 +74,21 @@ const QrStyleSchema = new Schema<IQrStyle>(
       default: 'H',
     },
     logoDataUrl: { type: String, default: '' },
+    logoUrl: { type: String, default: '' },
+    gradientEnabled: { type: Boolean, default: false },
+    gradientType: {
+      type: String,
+      enum: ['linear', 'radial'],
+      default: 'linear',
+    },
+    gradientColorSecondary: { type: String, default: '#A84E32' },
+    frameStyle: {
+      type: String,
+      enum: ['none', 'minimal', 'badge', 'card'],
+      default: 'none',
+    },
+    frameText: { type: String, default: 'SCAN ME', maxlength: 32 },
+    frameColor: { type: String, default: '#E87945' },
   },
   { _id: false }
 );
@@ -69,7 +110,7 @@ const QrCodeSchema = new Schema<IQrCode>(
     },
     destinationUrl: {
       type: String,
-      required: true,
+      default: '',
       trim: true,
       maxlength: 2048,
     },
@@ -90,6 +131,52 @@ const QrCodeSchema = new Schema<IQrCode>(
       default: 'admin',
       index: true,
     },
+    qrMode: {
+      type: String,
+      enum: ['dynamic', 'static'],
+      default: 'dynamic',
+    },
+    qrType: {
+      type: String,
+      enum: [
+        'url',
+        'vcard',
+        'wifi',
+        'email',
+        'phone',
+        'sms',
+        'text',
+        'whatsapp',
+        'upi',
+        'multilink',
+      ],
+      default: 'url',
+      index: true,
+    },
+    payload: {
+      type: Schema.Types.Mixed,
+      default: {},
+    },
+    folderId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Folder',
+      default: null,
+      index: true,
+    },
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
+    maxScans: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
+    passwordHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
     style: {
       type: QrStyleSchema,
       default: () => ({}),
@@ -103,6 +190,10 @@ const QrCodeSchema = new Schema<IQrCode>(
     timestamps: true,
   }
 );
+
+QrCodeSchema.index({ ownerId: 1, createdAt: -1 });
+QrCodeSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
+QrCodeSchema.index({ ownerId: 1, folderId: 1, createdAt: -1 });
 
 export const QrCode: Model<IQrCode> =
   mongoose.models.QrCode || mongoose.model<IQrCode>('QrCode', QrCodeSchema);
