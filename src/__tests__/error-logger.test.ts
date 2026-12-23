@@ -62,7 +62,7 @@ describe('Qrazora Centralized Error Logging', () => {
   });
 
   it('deduplicates the same Error instance without suppressing distinct errors', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const sharedRenderError = new Error('Duplicate render failure');
     const separateError = new Error('Duplicate render failure');
 
@@ -70,11 +70,11 @@ describe('Qrazora Centralized Error Logging', () => {
     logError({ environment: 'client', location: 'React Error Boundary', error: sharedRenderError });
     logError({ environment: 'client', location: '/ (window.error)', error: separateError });
 
-    expect(errorSpy).toHaveBeenCalledTimes(2);
+    expect(warnSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('logs controlled client-side uncaught error and unhandledrejection events via console.error', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('logs controlled client-side uncaught error and unhandledrejection events as primitive strings via console.warn', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     // Simulate client window error handler behavior
     const clientErr = new Error('Controlled client render failure');
@@ -92,9 +92,11 @@ describe('Qrazora Centralized Error Logging', () => {
       error: promiseErr,
     });
 
-    expect(errorSpy).toHaveBeenCalledTimes(2);
-    const firstLog = String(errorSpy.mock.calls[0]?.[0] ?? '');
-    const secondLog = String(errorSpy.mock.calls[1]?.[0] ?? '');
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    const firstLog = warnSpy.mock.calls[0]?.[0];
+    const secondLog = warnSpy.mock.calls[1]?.[0];
+    expect(typeof firstLog).toBe('string');
+    expect(typeof secondLog).toBe('string');
 
     expect(firstLog).toContain('[QRAZORA ERROR]');
     expect(firstLog).toContain('Environment: client');
@@ -108,7 +110,7 @@ describe('Qrazora Centralized Error Logging', () => {
   });
 
   it('logs unexpected API route errors while preserving status codes and response format', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(dbModule, 'connectToDatabase').mockRejectedValueOnce(
       new Error('Controlled DB outage')
     );
@@ -119,12 +121,62 @@ describe('Qrazora Centralized Error Logging', () => {
     expect(response.status).toBe(503);
     expect(body).toEqual({ status: 'degraded', database: 'unavailable' });
 
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    const logOutput = String(errorSpy.mock.calls[0]?.[0] ?? '');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const logOutput = String(warnSpy.mock.calls[0]?.[0] ?? '');
     expect(logOutput).toContain('[QRAZORA ERROR]');
     expect(logOutput).toContain('Environment: server');
     expect(logOutput).toContain('Location: GET /api/health');
     expect(logOutput).toContain('Error: Controlled DB outage');
     expect(logOutput).toContain('Stack:');
+  });
+
+  it('prevents infinite recursion when console.warn triggers logError re-entrancy', () => {
+    let calls = 0;
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {
+      calls += 1;
+      // Simulate a patched console method synchronously dispatching another error event
+      logError({
+        environment: 'client',
+        location: '/dashboard (window.error)',
+        error: new Error(`Nested error #${calls}`),
+      });
+    });
+
+    expect(() =>
+      logError({
+        environment: 'client',
+        location: '/dashboard',
+        error: new Error('Original dashboard error'),
+      })
+    ).not.toThrow();
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(String(warnSpy.mock.calls[0]?.[0] ?? '')).toContain('Original dashboard error');
+  });
+
+  it('uses safe primitive fallback logger when console.warn or error getters throw', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {
+      throw new Error('Patched console.warn failure');
+    });
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    const throwingError = new Error('Initial');
+    Object.defineProperty(throwingError, 'message', {
+      get() {
+        throw new Error('Getter explosion');
+      },
+    });
+
+    expect(() =>
+      logError({
+        environment: 'server',
+        location: '/dashboard',
+        error: throwingError,
+      })
+    ).not.toThrow();
+
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    expect(typeof logSpy.mock.calls[0]?.[0]).toBe('string');
+    expect(String(logSpy.mock.calls[0]?.[0] ?? '')).toContain('[QRAZORA ERROR]');
   });
 });
