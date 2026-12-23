@@ -1,37 +1,189 @@
 @import "tailwindcss";
 
 :root {
-  --bg-obsidian: #090A0C;
-  --bg-panel: #151619;
-  --accent-copper: #E87945;
-  --accent-rust: #A84E32;
-  --text-ivory: #F3F0ED;
+  /* Light Theme Tokens (Default: Customer Workspace & Admin Control Center) */
+  --bg-canvas: #F7F8FC;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --color-primary: #2457D6;
+  --color-primary-hover: #1D46B0;
+  --color-accent: #13A895;
+  --text-primary: #17243A;
+  --text-muted: #66758A;
+  --border-subtle: #E8EDF5;
+  --bg-success: #E6F7EF;
+  --bg-warning: #FFF3DF;
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+  --shadow-card: 0 1px 3px rgba(23, 36, 58, 0.04), 0 4px 16px -4px rgba(23, 36, 58, 0.05);
+  --shadow-modal: 0 20px 50px -12px rgba(23, 36, 58, 0.18);
+  --focus-ring: 0 0 0 3px rgba(36, 87, 214, 0.16);
+}
+
+/* Dark Studio Theme Boundary (Scoped strictly to QR Studio surfaces) */
+[data-theme="studio"],
+.studio-theme {
+  --bg-canvas: #10141D;
+  --bg-surface: #1B2230;
+  --bg-elevated: #242D3D;
+  --color-primary: #2457D6;
+  --color-primary-hover: #1D46B0;
+  --color-accent: #13A895;
+  --text-primary: #F4F7FC;
+  --text-muted: #A7B3C5;
+  --border-subtle: #303B4D;
+  --bg-success: rgba(19, 168, 149, 0.16);
+  --bg-warning: rgba(245, 158, 11, 0.16);
+  --shadow-card: 0 8px 28px -8px rgba(0, 0, 0, 0.55);
+  --shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.72);
+  --focus-ring: 0 0 0 3px rgba(36, 87, 214, 0.32);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 @theme inline {
-  --color-background: var(--bg-obsidian);
-  --color-foreground: var(--text-ivory);
-  --color-panel: var(--bg-panel);
-  --color-copper: var(--accent-copper);
-  --color-rust: var(--accent-rust);
-  --font-sans: var(--font-geist-sans);
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-space-grotesk);
   --font-mono: var(--font-geist-mono);
 }
 
 html,
 body {
-  background-color: #090A0C;
-  color: #F3F0ED;
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  background-color: #F7F8FC;
+  color: #17243A;
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
 }
 
+h1,
+h2,
+.font-heading {
+  font-family: var(--font-space-grotesk), var(--font-inter), system-ui, sans-serif;
+}
+
+/* Semantic Hybrid SaaS Design System Utilities */
+.saas-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.saas-card-subtle {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.saas-card-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.saas-input {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.saas-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.72;
+}
+
+.saas-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.saas-btn-primary {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: var(--radius-control);
+  transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  box-shadow: 0 1px 2px rgba(23, 36, 58, 0.14);
+}
+
+.saas-btn-primary:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+}
+
+.saas-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.saas-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.saas-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.saas-btn-secondary {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-weight: 500;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.saas-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-canvas);
+  border-color: var(--text-muted);
+}
+
+.saas-btn-secondary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.saas-badge-success {
+  background-color: var(--bg-success);
+  color: var(--color-accent);
+}
+
+.saas-badge-warning {
+  background-color: var(--bg-warning);
+  color: var(--text-primary);
+}
+
+.saas-table-wrap {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  overflow-x: auto;
+}
+
+.saas-modal {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-modal);
+  color: var(--text-primary);
+}
+
+.saas-skeleton {
+  background-color: var(--border-subtle);
+  border-radius: 0.5rem;
+  animation: pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Legacy classes preserved temporarily for un-migrated public/admin pages */
 .copper-panel {
   background-color: #151619;
   border: 1px solid rgba(232, 121, 69, 0.24);
-  box-shadow:
-    0 0 0 1px rgba(168, 78, 50, 0.12),
-    0 12px 36px -12px rgba(0, 0, 0, 0.75),
-    0 0 28px -8px rgba(232, 121, 69, 0.14);
+  box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.75);
 }
 
 .copper-panel-subtle {
@@ -43,48 +195,17 @@ body {
   background-color: #090A0C;
   border: 1px solid rgba(243, 240, 237, 0.14);
   color: #F3F0ED;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.copper-input:focus {
-  outline: none;
-  border-color: #E87945;
-  box-shadow: 0 0 0 3px rgba(232, 121, 69, 0.16);
 }
 
 .copper-btn {
   background: linear-gradient(135deg, #E87945 0%, #A84E32 100%);
   color: #090A0C;
   font-weight: 600;
-  transition: filter 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
-  box-shadow: 0 4px 18px -4px rgba(232, 121, 69, 0.45);
-}
-
-.copper-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-  box-shadow: 0 6px 24px -4px rgba(232, 121, 69, 0.6);
-}
-
-.copper-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.copper-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 @media print {
   body {
     background: #ffffff !important;
-    color: #090A0C !important;
-  }
-
-  .no-print {
-    display: none !important;
-  }
-
-  .print-only {
-    display: block !important;
+    color: #17243A !important;
   }
 }

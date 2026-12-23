@@ -19,17 +19,17 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen flex items-center justify-center bg-[#090A0C] px-4 text-[#F3F0ED]">
-        <div className="max-w-md w-full rounded-2xl border border-[#E87945]/30 bg-[#151619] p-8 text-center">
-          <h1 className="text-xl font-semibold">Application Error</h1>
-          <p className="mt-2 text-sm text-[#F3F0ED]/70">
+    <html lang="en">
+      <body className="min-h-screen flex items-center justify-center bg-[#F7F8FC] px-4 text-[#17243A]">
+        <div className="max-w-md w-full rounded-2xl border border-[#E8EDF5] bg-[#FFFFFF] p-8 text-center shadow-sm">
+          <h1 className="text-xl font-semibold text-[#17243A]">Application Error</h1>
+          <p className="mt-2 text-sm text-[#66758A]">
             An unexpected error occurred. Please reload or try again.
           </p>
           <button
             type="button"
             onClick={reset}
-            className="mt-6 rounded-xl bg-[#E87945] px-5 py-2.5 text-sm font-semibold text-[#090A0C]"
+            className="mt-6 rounded-xl bg-[#2457D6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D46B0]"
           >
             Reload
           </button>

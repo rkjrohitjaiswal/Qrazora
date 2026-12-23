@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Geist_Mono, Inter, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import { GlobalErrorLogger } from '@/components/GlobalErrorLogger';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const inter = Inter({
+  variable: '--font-inter',
+  subsets: ['latin'],
+});
+
+const spaceGrotesk = Space_Grotesk({
+  variable: '--font-space-grotesk',
   subsets: ['latin'],
 });
 
@@ -27,9 +32,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
+      className={`${inter.variable} ${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#090A0C] text-[#F3F0ED] selection:bg-[#E87945]/30 selection:text-[#F3F0ED]">
+      <body className="min-h-full flex flex-col bg-[#F7F8FC] text-[#17243A] selection:bg-[#2457D6]/15 selection:text-[#17243A]">
         <GlobalErrorLogger />
         {children}
       </body>
