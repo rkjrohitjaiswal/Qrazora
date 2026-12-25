@@ -15,6 +15,7 @@ import {
   extractMongoDbName,
   getCanonicalAppUrl,
   getMongoUri,
+  resolveMongoConnection,
 } from '@/lib/env';
 import { checkRateLimit, resetRateLimiterForTests } from '@/lib/rate-limit';
 import {
@@ -123,14 +124,29 @@ describe('Qrazora Validation & Security Primitives', () => {
       process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/qrazora_preview';
       expect(getMongoUri({ enforceIsolation: true })).toContain('/qrazora_preview');
 
-      // 3. Vercel Production: allows "qrazora" DB and official domain
+      // 3. Vercel Production: connects exclusively to "qrazora", selects "qrazora" if URI omits DB path, and rejects any other DB name
       process.env.VERCEL = '1';
       process.env.VERCEL_ENV = 'production';
       process.env.NEXT_PUBLIC_APP_URL = 'https://qrazora.rohitkumarjaiswal.in';
       expect(getCanonicalAppUrl()).toBe('https://qrazora.rohitkumarjaiswal.in');
       expect(buildPermanentRedirectUrl('vcJbV5er')).toBe('https://qrazora.rohitkumarjaiswal.in/r/vcJbV5er');
       process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/qrazora';
-      expect(getMongoUri({ enforceIsolation: true })).toContain('/qrazora');
+      expect(resolveMongoConnection({ enforceIsolation: true }).dbName).toBe('qrazora');
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true&w=majority';
+      expect(resolveMongoConnection({ enforceIsolation: true }).dbName).toBe('qrazora');
+
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/other_db';
+      expect(() => resolveMongoConnection({ enforceIsolation: true })).toThrow('Unsafe database configuration');
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/test';
+      expect(() => resolveMongoConnection({ enforceIsolation: true })).toThrow('Unsafe database configuration');
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/qrazora_dev';
+      expect(() => resolveMongoConnection({ enforceIsolation: true })).toThrow('Unsafe database configuration');
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/qrazora_preview';
+      expect(() => resolveMongoConnection({ enforceIsolation: true })).toThrow('Unsafe database configuration');
+      process.env.MONGODB_URI = 'https://not-a-mongo-uri.example.com/qrazora';
+      expect(() => resolveMongoConnection({ enforceIsolation: true })).toThrow('Invalid database configuration');
+      delete process.env.MONGODB_URI;
+      expect(() => resolveMongoConnection({ enforceIsolation: true })).toThrow('Database configuration missing');
     } finally {
       if (origVercel === undefined) delete process.env.VERCEL;
       else process.env.VERCEL = origVercel;

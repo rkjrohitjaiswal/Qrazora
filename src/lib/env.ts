@@ -77,22 +77,53 @@ export function buildPermanentRedirectUrl(shortCode: string, baseUrl?: string): 
   return `${base}/r/${shortCode}`;
 }
 
-export function getMongoUri(options?: { enforceIsolation?: boolean }): string {
+export function resolveMongoConnection(options?: {
+  enforceIsolation?: boolean;
+}): { uri: string; dbName: string } {
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
     throw new Error('Database configuration missing: MONGODB_URI is not set.');
   }
-
-  const enforce = options?.enforceIsolation ?? process.env.VITEST !== 'true';
-  if (enforce) {
-    const env = getRuntimeEnvironment();
-    const dbName = extractMongoDbName(uri).toLowerCase();
-    if ((env === 'development' || env === 'preview') && (dbName === 'qrazora' || dbName === '')) {
-      throw new Error(
-        `Unsafe database configuration: "${env}" environment cannot connect to production database "${dbName || 'default'}". Use "qrazora_dev" for development or "qrazora_preview" for preview.`
-      );
-    }
+  if (!/^mongodb(?:\+srv)?:\/\//i.test(uri)) {
+    throw new Error('Invalid database configuration: MONGODB_URI must use mongodb:// or mongodb+srv://.');
   }
 
-  return uri;
+  const parsedDb = extractMongoDbName(uri);
+  const lowerDb = parsedDb.toLowerCase();
+  const enforce = options?.enforceIsolation ?? process.env.VITEST !== 'true';
+
+  if (enforce) {
+    const env = getRuntimeEnvironment();
+    if (env === 'production') {
+      if (parsedDb !== '' && parsedDb !== 'qrazora') {
+        throw new Error(
+          `Unsafe database configuration: "production" environment must connect exclusively to "qrazora", got "${parsedDb}".`
+        );
+      }
+      return { uri, dbName: 'qrazora' };
+    }
+
+    if (env === 'preview') {
+      if (lowerDb !== 'qrazora_preview') {
+        throw new Error(
+          `Unsafe database configuration: "preview" environment must use "qrazora_preview", got "${parsedDb || 'default'}".`
+        );
+      }
+      return { uri, dbName: 'qrazora_preview' };
+    }
+
+    if (lowerDb !== 'qrazora_dev') {
+      throw new Error(
+        `Unsafe database configuration: "development" environment must use "qrazora_dev", got "${parsedDb || 'default'}".`
+      );
+    }
+
+    return { uri, dbName: 'qrazora_dev' };
+  }
+
+  return { uri, dbName: parsedDb || 'qrazora_test' };
+}
+
+export function getMongoUri(options?: { enforceIsolation?: boolean }): string {
+  return resolveMongoConnection(options).uri;
 }

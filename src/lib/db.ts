@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { getMongoUri } from './env';
+import { resolveMongoConnection } from './env';
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -27,9 +27,10 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
-    const uri = getMongoUri();
+    const { uri, dbName } = resolveMongoConnection();
     cached.promise = mongoose
       .connect(uri, {
+        dbName,
         bufferCommands: false,
         maxPoolSize: 10,
         serverSelectionTimeoutMS: 5000,
