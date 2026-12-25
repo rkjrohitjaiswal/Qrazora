@@ -40,24 +40,38 @@ class ResendEmailProvider implements EmailProvider {
       };
     }
 
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ from, to: [to], subject, html }),
-    });
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from, to: [to], subject, html }),
+        signal: AbortSignal.timeout(8000),
+      });
 
-    if (!res.ok) {
+      if (!res.ok) {
+        return {
+          sent: false,
+          provider: this.name,
+          reason: `Provider returned HTTP ${res.status}.`,
+        };
+      }
+
+      return { sent: true, provider: this.name };
+    } catch (err) {
+      const isTimeout =
+        err instanceof Error &&
+        (err.name === 'TimeoutError' || err.name === 'AbortError');
       return {
         sent: false,
         provider: this.name,
-        reason: `Provider returned HTTP ${res.status}.`,
+        reason: isTimeout
+          ? 'Email provider request timed out.'
+          : 'Email provider request failed.',
       };
     }
-
-    return { sent: true, provider: this.name };
   }
 
   async sendVerificationEmail(payload: VerificationEmailPayload): Promise<EmailDeliveryResult> {
